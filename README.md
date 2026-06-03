@@ -77,6 +77,8 @@ The backend is a robust Java service responsible for heavy computations, state m
    *The frontend will be accessible at `http://localhost:5173`.*
 
 ---
+<img width="1366" height="768" alt="image" src="https://github.com/user-attachments/assets/01d5b76a-b81e-4fc8-b46b-32efccf5b21b" />
+
 
 ## 🛠️ Usage
 
