@@ -57,7 +57,7 @@ The backend is a robust Java service responsible for heavy computations, state m
 4. Build and run the Spring Boot application (ensure the `simulation` profile is active for live telemetry):
    ```bash
    mvn clean install
-   mvn spring-boot:run
+   .\mvnw.cmd spring-boot:run
    ```
    *The backend will start on `http://localhost:8080`.*
 
