@@ -2,12 +2,16 @@ package com.railways.train_scheduler.controller;
 
 import com.railways.train_scheduler.model.core.Train;
 import com.railways.train_scheduler.repository.TrainRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.lang.NonNull;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
 @RequestMapping("/trains")
+@Tag(name = "Train Controller", description = "Endpoints for managing trains and scheduling")
 public class TrainController {
 
     private final TrainRepository trainRepository;
@@ -17,16 +21,19 @@ public class TrainController {
     }
 
     @GetMapping
+    @Operation(summary = "Get all trains", description = "Retrieves a list of all registered trains in the system.")
     public List<Train> getAllTrains() {
         return trainRepository.findAll();
     }
 
     @PostMapping
-    public Train addTrain(@RequestBody @NonNull Train train) {
+    @Operation(summary = "Add a new train", description = "Creates a new train record. Requires ADMIN role.")
+    public Train addTrain(@RequestBody @Valid @NonNull Train train) {
         return trainRepository.save(train);
     }
     // PUT: Update an existing train
     @PutMapping("/{id}")
+    @Operation(summary = "Update a train", description = "Updates details of an existing train by its ID.")
     public Train updateTrain(@PathVariable @NonNull String id, @RequestBody Train trainDetails) {
     Train train = trainRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Train not found"));

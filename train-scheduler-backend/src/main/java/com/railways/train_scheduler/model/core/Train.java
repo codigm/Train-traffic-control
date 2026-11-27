@@ -1,24 +1,78 @@
 package com.railways.train_scheduler.model.core;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.List;
 
 @Document(collection = "trains")
+@CompoundIndex(name = "source_destination_idx", def = "{'source': 1, 'destination': 1}")
 public class Train {
+
+    /**
+     * Enum for train types with built-in priority values.
+     * Single source of truth — eliminates duplicated switch statements across services.
+     */
+    public enum TrainType {
+        EXPRESS(3),
+        LOCAL(2),
+        FREIGHT(1);
+
+        private final int priority;
+
+        TrainType(int priority) {
+            this.priority = priority;
+        }
+
+        public int getPriority() {
+            return priority;
+        }
+
+        @JsonValue
+        public String toValue() {
+            return name();
+        }
+
+        @JsonCreator
+        public static TrainType fromValue(String value) {
+            if (value == null) return null;
+            try {
+                return TrainType.valueOf(value.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+    }
 
     @Id
     private String id;
+
+    @NotBlank(message = "Train name is required")
     private String trainName;
+
+    @NotBlank(message = "Source station is required")
+    @Indexed
     private String source;
+
+    @NotBlank(message = "Destination station is required")
+    @Indexed
     private String destination;
+
     private String departureTime;
     private String arrivalTime;
-    private int priority;             // Express > Local > Freight
+    private int priority;
     private List<String> mustStopStations;
-    private String type;              // EXPRESS, LOCAL, FREIGHT
-    private String earliestDeparture; // For rerouting/waiting logic
+
+    @NotNull(message = "Train type is required (EXPRESS, LOCAL, FREIGHT)")
+    private TrainType type;
+
+    private String earliestDeparture;
 
     // Getters & Setters
     public String getId() { return id; }
@@ -45,8 +99,8 @@ public class Train {
     public List<String> getMustStopStations() { return mustStopStations; }
     public void setMustStopStations(List<String> mustStopStations) { this.mustStopStations = mustStopStations; }
 
-    public String getType() { return type; }
-    public void setType(String type) { this.type = type; }
+    public TrainType getType() { return type; }
+    public void setType(TrainType type) { this.type = type; }
 
     public String getEarliestDeparture() { return earliestDeparture; }
     public void setEarliestDeparture(String earliestDeparture) { this.earliestDeparture = earliestDeparture; }

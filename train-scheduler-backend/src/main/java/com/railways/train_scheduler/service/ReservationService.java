@@ -7,6 +7,8 @@ import com.railways.train_scheduler.model.core.Train;
 import com.railways.train_scheduler.repository.ReservationRepository;
 import com.railways.train_scheduler.repository.TrackRepository;
 import com.railways.train_scheduler.repository.TrainRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
@@ -16,16 +18,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import jakarta.annotation.PostConstruct;
 
 @Service
 public class ReservationService {
 
+    private static final Logger log = LoggerFactory.getLogger(ReservationService.class);
+
     private final ReservationRepository reservationRepository;
     private final TrackRepository trackRepository;
     private final TrainRepository trainRepository;
 
-    private final Map<String, List<Reservation>> reservationCache = new ConcurrentHashMap<>();
+    // Thread-safe: ConcurrentHashMap + CopyOnWriteArrayList for safe concurrent reads/writes
+    private final Map<String, CopyOnWriteArrayList<Reservation>> reservationCache = new ConcurrentHashMap<>();
 
     public ReservationService(ReservationRepository reservationRepository,
                               TrackRepository trackRepository,
@@ -39,15 +45,15 @@ public class ReservationService {
     public void loadCache() {
         reservationCache.clear();
         for (Reservation r : reservationRepository.findAll()) {
-            reservationCache.computeIfAbsent(r.getTrackSectionId(), k -> new ArrayList<>()).add(r);
+            reservationCache.computeIfAbsent(r.getTrackSectionId(), k -> new CopyOnWriteArrayList<>()).add(r);
         }
+        log.info("Reservation cache loaded with {} track sections", reservationCache.size());
     }
 
     public List<Reservation> findOverlapping(String trackId, LocalDateTime start, LocalDateTime end) {
-        List<Reservation> all = reservationCache.getOrDefault(trackId, new ArrayList<>());
+        List<Reservation> all = reservationCache.getOrDefault(trackId, new CopyOnWriteArrayList<>());
         List<Reservation> overlaps = new ArrayList<>();
         for (Reservation r : all) {
-            // Note: End time overlaps if r.startTime < end && r.endTime > start
             if (r.getStartTime().isBefore(end) && r.getEndTime().isAfter(start)) {
                 overlaps.add(r);
             }
@@ -62,19 +68,29 @@ public class ReservationService {
 
     public boolean canReserve(Train train, Track track, LocalDateTime start, LocalDateTime end) {
         List<Reservation> overlaps = findOverlapping(track.getId(), start, end);
+
+        // Pre-load overlapping trains in a batch to avoid N+1 queries
+        Map<String, Train> trainCache = new java.util.HashMap<>();
         for (Reservation r : overlaps) {
-            Train other = trainRepository.findById(Objects.requireNonNull(r.getTrainId())).orElse(null);
-            if (other != null && isHigherPriority(other, train)) {
-                return false; // must wait for higher-priority train
+            if (r.getTrainId() != null && !trainCache.containsKey(r.getTrainId())) {
+                trainRepository.findById(Objects.requireNonNull(r.getTrainId())).ifPresent(t -> trainCache.put(t.getId(), t));
             }
         }
-        // Also check if reverse track is locked for SINGLE tracks
+
+        for (Reservation r : overlaps) {
+            Train other = trainCache.get(r.getTrainId());
+            if (other != null && isHigherPriority(other, train)) {
+                return false;
+            }
+        }
+
+        // Check reverse track for SINGLE tracks (head-on collision prevention)
         if (track.getTrackType() == Track.TrackType.SINGLE) {
             Track reverseTrack = trackRepository.findByFromStationAndToStation(track.getToStation(), track.getFromStation()).orElse(null);
             if (reverseTrack != null) {
                 List<Reservation> reverseOverlaps = findOverlapping(reverseTrack.getId(), start, end);
                 if (!reverseOverlaps.isEmpty()) {
-                    return false; // Cannot reserve if a train is coming head-on
+                    return false;
                 }
             }
         }
@@ -83,20 +99,21 @@ public class ReservationService {
     }
 
     private boolean isHigherPriority(Train t1, Train t2) {
-        return getPriorityValue(t1) > getPriorityValue(t2);
+        int p1 = t1.getType() != null ? t1.getType().getPriority() : 0;
+        int p2 = t2.getType() != null ? t2.getType().getPriority() : 0;
+        return p1 > p2;
     }
 
-    private int getPriorityValue(Train t) {
-        switch (t.getType()) {
-            case "EXPRESS": return 3;
-            case "LOCAL": return 2;
-            case "FREIGHT": return 1;
-            default: return 0;
+    /**
+     * Reserves tracks for a train's route segments.
+     * Synchronized to prevent race conditions during concurrent reservation attempts.
+     */
+    public synchronized void reserveMany(String planId, String trainId, List<RouteSegment> segments) {
+        Train train = trainRepository.findById(Objects.requireNonNull(trainId)).orElse(null);
+        if (train == null) {
+            throw new RuntimeException("Train not found: " + trainId);
         }
-    }
 
-    public void reserveMany(String planId, String trainId, List<RouteSegment> segments) {
-        List<Reservation> created = new ArrayList<>();
         int accumulatedDelayMinutes = 0;
 
         for (RouteSegment seg : segments) {
@@ -104,14 +121,13 @@ public class ReservationService {
             if (track == null) continue;
 
             LocalDateTime start = seg.getStartTime().plusMinutes(accumulatedDelayMinutes);
-            // Add safeGapTime to the end to ensure headway buffer
             LocalDateTime end = seg.getEndTime().plusMinutes(accumulatedDelayMinutes).plusMinutes(track.getSafeGapTimeMinutes());
 
             boolean reserved = false;
             int maxRetries = 5;
 
             for (int attempt = 0; attempt < maxRetries; attempt++) {
-                if (canReserve(trainRepository.findById(Objects.requireNonNull(trainId)).orElse(null), track, start, end)) {
+                if (canReserve(train, track, start, end)) {
                     Reservation r = new Reservation();
                     r.setTrackSectionId(track.getId());
                     r.setTrainId(trainId);
@@ -119,8 +135,7 @@ public class ReservationService {
                     r.setEndTime(end);
                     r.setPlanId(planId);
                     Reservation saved = reservationRepository.save(r);
-                    created.add(saved);
-                    reservationCache.computeIfAbsent(track.getId(), k -> new ArrayList<>()).add(saved);
+                    reservationCache.computeIfAbsent(track.getId(), k -> new CopyOnWriteArrayList<>()).add(saved);
 
                     // Add reverse lock for SINGLE track
                     if (track.getTrackType() == Track.TrackType.SINGLE) {
@@ -133,13 +148,12 @@ public class ReservationService {
                             rr.setEndTime(end);
                             rr.setPlanId(planId);
                             Reservation savedRev = reservationRepository.save(rr);
-                            created.add(savedRev);
-                            reservationCache.computeIfAbsent(reverseTrack.getId(), k -> new ArrayList<>()).add(savedRev);
+                            reservationCache.computeIfAbsent(reverseTrack.getId(), k -> new CopyOnWriteArrayList<>()).add(savedRev);
                         }
                     }
                     
                     seg.setStartTime(start);
-                    seg.setEndTime(end.minusMinutes(track.getSafeGapTimeMinutes())); // segment actual exit time doesn't include gap
+                    seg.setEndTime(end.minusMinutes(track.getSafeGapTimeMinutes()));
                     
                     reserved = true;
                     break;
@@ -151,7 +165,7 @@ public class ReservationService {
             }
 
             if (!reserved) {
-                System.out.println("Train " + trainId + " holding before section " + track.getId());
+                log.warn("Train {} holding before section {}", trainId, track.getId());
                 throw new RuntimeException("Track capacity full. Train " + trainId + " cannot reserve track " + track.getId());
             }
         }
@@ -160,7 +174,8 @@ public class ReservationService {
     public void cancelReservationsForPlan(String planId) {
         List<Reservation> list = reservationRepository.findByPlanId(planId);
         reservationRepository.deleteAll(Objects.requireNonNull(list));
-        loadCache(); // Re-sync cache after deletion
+        loadCache();
+        log.info("Cancelled reservations for plan {}", planId);
     }
 
     public void holdTrainAt(Track track, Train train, LocalDateTime holdUntil) {

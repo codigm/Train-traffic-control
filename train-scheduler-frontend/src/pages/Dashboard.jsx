@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import LiveMap from '../components/LiveMap';
+import { fetchWithAuth } from '../api/apiClient';
 
 const Dashboard = ({ emergencies, liveUpdates }) => {
   const [source, setSource] = useState('New Delhi');
@@ -12,7 +13,7 @@ const Dashboard = ({ emergencies, liveUpdates }) => {
 
   const handleReRoute = async () => {
     try {
-      await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'}/emergency/report`, {
+      await fetchWithAuth(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'}/emergency/report`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -21,24 +22,38 @@ const Dashboard = ({ emergencies, liveUpdates }) => {
           description: 'Manual override initiated. Trains re-routing.'
         })
       });
+      alert('⚠️ Emergency reported: Re-Route Initiated!');
     } catch (err) {
       console.error('Error triggering emergency:', err);
+      alert('❌ Failed to trigger emergency.');
     }
   };
 
   const handleHaltTraffic = async () => {
     try {
-      await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'}/emergency/report`, {
+      await fetchWithAuth(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'}/emergency/halt-all`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          trackId: 'ALL_TRACKS',
-          eventType: 'SYSTEM_HALT',
           description: 'Critical: All traffic halted by manual override.'
         })
       });
+      alert('🛑 CRITICAL: All traffic halted!');
     } catch (err) {
       console.error('Error halting traffic:', err);
+      alert('❌ Failed to halt traffic. Ensure you have ADMIN rights.');
+    }
+  };
+
+  const handleResumeTraffic = async () => {
+    try {
+      await fetchWithAuth(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'}/emergency/resume-all`, {
+        method: 'POST',
+      });
+      alert('✅ Traffic has been resumed safely.');
+    } catch (err) {
+      console.error('Error resuming traffic:', err);
+      alert('❌ Failed to resume traffic. Ensure you have ADMIN rights.');
     }
   };
 
@@ -94,8 +109,11 @@ const Dashboard = ({ emergencies, liveUpdates }) => {
             <button className="btn btn-secondary w-full mb-4" onClick={handleReRoute}>
               ↹ Re-Route Train
             </button>
-            <button className="btn btn-danger w-full" onClick={handleHaltTraffic} style={{ background: 'var(--danger-color)', color: 'white' }}>
+            <button className="btn btn-danger w-full mb-4" onClick={handleHaltTraffic} style={{ background: 'var(--danger-color)', color: 'white' }}>
               🛑 Halt All Traffic
+            </button>
+            <button className="btn w-full" onClick={handleResumeTraffic} style={{ background: 'var(--success-color)', color: 'white', border: 'none' }}>
+              ✅ Resume Traffic
             </button>
             <p className="text-center mt-4" style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
               Triggers a backend WebSocket event.

@@ -1,7 +1,6 @@
 package com.railways.train_scheduler.service;
 
 import com.railways.train_scheduler.model.planning.Plan;
-import com.railways.train_scheduler.model.scheduling.Reservation;
 import com.railways.train_scheduler.model.scheduling.RouteSegment;
 import com.railways.train_scheduler.model.core.Track;
 import com.railways.train_scheduler.model.core.Train;
@@ -34,7 +33,7 @@ public class TimedDijkstraPathFinder implements PathFinder {
 
         Plan plan = new Plan();
         plan.setTrainId(train.getId());
-        plan.setTrainType(train.getType());
+        plan.setTrainType(train.getType() != null ? train.getType().name() : "UNKNOWN");
 
         // Segment splitting: Start -> MustStop1 -> MustStop2 -> End
         List<String> routeNodes = new ArrayList<>();
@@ -169,9 +168,9 @@ public class TimedDijkstraPathFinder implements PathFinder {
     private int getPriorityFactor(Train train, Track track) {
         if (train.getType() == null) return 1;
         switch (train.getType()) {
-            case "EXPRESS": return track.getTrackType() == Track.TrackType.FREIGHT ? 3 : 1;
-            case "LOCAL": return track.getTrackType() == Track.TrackType.FREIGHT ? 3 : 1;
-            case "FREIGHT": return track.getTrackType() == Track.TrackType.SINGLE ? 3 : 1;
+            case EXPRESS: return track.getTrackType() == Track.TrackType.FREIGHT ? 3 : 1;
+            case LOCAL: return track.getTrackType() == Track.TrackType.FREIGHT ? 3 : 1;
+            case FREIGHT: return track.getTrackType() == Track.TrackType.SINGLE ? 3 : 1;
             default: return 1;
         }
     }

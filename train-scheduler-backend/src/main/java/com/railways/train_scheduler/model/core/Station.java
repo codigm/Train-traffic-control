@@ -1,5 +1,7 @@
 package com.railways.train_scheduler.model.core;
 
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -8,7 +10,11 @@ public class Station {
 
     @Id
     private String id;
+
+    @NotBlank(message = "Station name is required")
     private String stationName;
+
+    @Min(value = 1, message = "Platform capacity must be at least 1")
     private int platformCapacity;
 
     public Station() {}

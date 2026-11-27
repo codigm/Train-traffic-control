@@ -1,5 +1,8 @@
 package com.railways.train_scheduler.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -8,7 +11,10 @@ import java.util.List;
 import java.util.Random;
 
 @Service
+@Profile("simulation")
 public class WeatherService {
+
+    private static final Logger log = LoggerFactory.getLogger(WeatherService.class);
 
     private final EmergencyHandlingService emergencyHandlingService;
     private final Random random = new Random();
@@ -36,7 +42,7 @@ public class WeatherService {
         String randomTrack = simulatedTracks.get(random.nextInt(simulatedTracks.size()));
         String weather = weatherEvents.get(random.nextInt(weatherEvents.size()));
 
-        System.out.println("[WEATHER ALERT] " + weather + " at " + randomTrack + ". System adapting limits.");
+        log.warn("[WEATHER ALERT] {} at {}. System adapting limits.", weather, randomTrack);
 
         // Automatically trigger an emergency event for this track
         emergencyHandlingService.reportEmergency(

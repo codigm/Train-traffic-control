@@ -2,6 +2,7 @@ package com.railways.train_scheduler.controller;
 
 import com.railways.train_scheduler.model.core.Track;
 import com.railways.train_scheduler.repository.TrackRepository;
+import jakarta.validation.Valid;
 import org.springframework.lang.NonNull;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -18,7 +19,7 @@ public class TrackController {
 
     // Create new track
     @PostMapping
-    public Track addTrack(@RequestBody @NonNull Track track) {
+    public Track addTrack(@RequestBody @Valid @NonNull Track track) {
         return trackRepo.save(track);
     }
 

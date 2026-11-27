@@ -1,6 +1,7 @@
 package com.railways.train_scheduler.model.scheduling;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
@@ -9,10 +10,13 @@ import java.time.LocalDateTime;
 public class Reservation {
     @Id
     private String id;
+    @Indexed
     private String trackSectionId;
+    @Indexed
     private String trainId;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
+    @Indexed
     private String planId;
 
     // getters / setters

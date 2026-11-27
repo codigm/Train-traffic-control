@@ -9,30 +9,30 @@ import com.railways.train_scheduler.repository.TrackRepository;
 import com.railways.train_scheduler.repository.TrainRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest
 class TrainSchedulerApplicationTests {
 
-	@MockBean
+	@MockitoBean
 	private EventRepository eventRepository;
 
-	@MockBean
+	@MockitoBean
 	private KPIRepository kpiRepository;
 
-	@MockBean
+	@MockitoBean
 	private LiveStateRepository liveStateRepository;
 
-	@MockBean
+	@MockitoBean
 	private PlanRepository planRepository;
 
-	@MockBean
+	@MockitoBean
 	private ReservationRepository reservationRepository;
 
-	@MockBean
+	@MockitoBean
 	private TrackRepository trackRepository;
 
-	@MockBean
+	@MockitoBean
 	private TrainRepository trainRepository;
 
 	@Test

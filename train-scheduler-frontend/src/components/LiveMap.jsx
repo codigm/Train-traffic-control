@@ -148,10 +148,6 @@ const LiveMap = ({ source, destination, liveUpdates = [] }) => {
           attribution='&copy; OpenStreetMap contributors'
           url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
         />
-        <TileLayer
-          attribution='&copy; <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>'
-          url="https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png"
-        />
         
         {['New Delhi', 'Kolkata', 'Mumbai', 'Kalka', 'Shimla', 'Lucknow', 'Pune'].map((city) => (
           <Marker key={city} position={cityCoordinates[city]}>
@@ -179,8 +175,20 @@ const LiveMap = ({ source, destination, liveUpdates = [] }) => {
 
         {/* Render active live trains snapping to the GeoJSON vectors */}
         {liveUpdates.map((train, idx) => {
-          // Find the GeoJSON track this train is on
-          const trackFeature = tracksData.features.find(f => f.properties.id === train.currentSectionId);
+          // Map backend TRK- IDs to visual GeoJSON paths
+          const backendToVisualMapping = {
+            'TRK-1': 'New Delhi - Lucknow',
+            'TRK-2': 'New Delhi - Lucknow',
+            'TRK-3': 'New Delhi - Mumbai',
+            'TRK-4': 'New Delhi - Mumbai',
+            'TRK-5': 'New Delhi - Kolkata', // Demo fallback
+            'TRK-6': 'New Delhi - Kolkata',
+            'TRK-7': 'Kolkata - Pune',
+            'TRK-8': 'Kolkata - Pune'
+          };
+          
+          const visualTrackId = backendToVisualMapping[train.currentSectionId] || train.currentSectionId;
+          const trackFeature = tracksData.features.find(f => f.properties.id === visualTrackId);
           
           let coords = defaultCenter;
           if (trackFeature) {
@@ -191,7 +199,8 @@ const LiveMap = ({ source, destination, liveUpdates = [] }) => {
             const totalDuration = expectedArr - expectedDep;
             const elapsed = currentTime - expectedDep;
             
-            let progress = elapsed / totalDuration;
+            let progress = totalDuration > 0 ? elapsed / totalDuration : 0;
+            if (isNaN(progress)) progress = 0;
             if (progress < 0) progress = 0;
             if (progress > 1) progress = 1;
 

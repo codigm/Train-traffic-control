@@ -1,25 +1,47 @@
 package com.railways.train_scheduler.model.core;
 
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "tracks")
+@CompoundIndex(name = "from_to_station_idx", def = "{'fromStation': 1, 'toStation': 1}")
 public class Track {
 
     public enum TrackType { SINGLE, DOUBLE, FREIGHT }
 
     @Id
     private String id;
+
+    @NotBlank(message = "From station is required")
     private String fromStation;
+
+    @NotBlank(message = "To station is required")
     private String toStation;
-    private int capacity;      // 1 per track
+
+    @Min(value = 1, message = "Capacity must be at least 1")
+    private int capacity;
+
+    @Min(value = 1, message = "Distance must be at least 1 km")
     private int distanceKm;
+
     private int travelTime;
+
+    @Min(value = 1, message = "Max speed must be at least 1 km/h")
     private int maxSpeedKmph;
+
+    @NotNull(message = "Track type is required (SINGLE, DOUBLE, FREIGHT)")
     private TrackType trackType;
+
     private boolean isOperational = true;
-    private int safeGapTimeMinutes = 2; // Headway buffer
-    private double baseCongestionLevel = 0.0; // 0.0 to 1.0
+
+    @Min(value = 0, message = "Safe gap time cannot be negative")
+    private int safeGapTimeMinutes = 2;
+
+    private double baseCongestionLevel = 0.0;
 
     // Constructors
     public Track() {}

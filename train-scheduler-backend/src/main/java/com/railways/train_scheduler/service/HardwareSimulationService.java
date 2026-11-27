@@ -1,6 +1,9 @@
 package com.railways.train_scheduler.service;
 
 import com.railways.train_scheduler.model.monitoring.LiveState;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -11,7 +14,10 @@ import java.util.Random;
 import java.util.UUID;
 
 @Service
+@Profile("simulation")
 public class HardwareSimulationService {
+
+    private static final Logger log = LoggerFactory.getLogger(HardwareSimulationService.class);
 
     private final LiveStateService liveStateService;
     private final Random random = new Random();
@@ -42,7 +48,7 @@ public class HardwareSimulationService {
         ping.setExpectedArrival(LocalDateTime.now().plusMinutes(random.nextInt(60)));
         ping.setExpectedDeparture(LocalDateTime.now().plusMinutes(random.nextInt(60) + 10));
 
-        System.out.println("[SIMULATOR] Sensor ping from " + randomTrain + " at " + randomTrack);
+        log.info("[SIMULATOR] Sensor ping from {} at {}", randomTrain, randomTrack);
         
         // Send to LiveStateService which saves it and broadcasts over WebSockets
         liveStateService.updateLiveState(ping);
